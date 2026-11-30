@@ -1,5 +1,22 @@
 # UAA13_Abdi_Noe_PeackLog
 
+## Activités cyclistes
+
+- `/activites` : historique du compte connecté, trié du plus récent au plus ancien, dix activités par page.
+- `/activites/ajouter` : formulaire et enregistrement d'une sortie cycliste manuelle privée.
+
+Le formulaire demande un titre, un type, la date et l'heure de départ, la durée en heures/minutes et la distance en kilomètres. Le dénivelé positif, la difficulté de l'effort, le ressenti et les notes sont facultatifs. Une date future ou impossible, une durée nulle ou une valeur négative sont refusées. La distance nulle est autorisée, notamment pour une pratique sans distance mesurée.
+
+Le contrôleur convertit kilomètres en mètres, heures/minutes en secondes et heure de Bruxelles en UTC. Le fuseau de la sortie est conservé pour restituer la date locale dans l'historique. Une valeur facultative vide est stockée en NULL, pas remplacée par un zéro inventé.
+
+La vitesse moyenne est calculée automatiquement : distance en km divisée par durée totale en heures, pauses comprises. Le formulaire affiche un aperçu pendant la saisie et l'historique recalcule la valeur depuis les mètres et secondes enregistrés. Elle est affichée en km/h avec deux décimales, sans colonne supplémentaire en base. Une durée nulle ne déclenche jamais de division.
+
+Organisation du code : `Controllers/activityController.php` traite les URL et valide les saisies ; `Models/activityModel.php` contient les requêtes ; `Views/Activities/pageAddActivity.php` affiche le formulaire ; `Views/Activities/pageActivities.php` affiche l'historique. Les blocs importants sont commentés directement dans les fichiers.
+
+`index.php` charge le contrôleur d'activités après celui du compte et avant celui des pages générales. Chaque liste et chaque création utilisent l'identifiant de session. Les champs envoyés par le navigateur ne peuvent pas changer le propriétaire, le sport ou la visibilité de la sortie. Aucune migration SQL n'est nécessaire pour cette étape.
+
+Le détail dédié, la modification, la suppression et les activités de musculation seront ajoutés dans les étapes suivantes.
+
 ## Inscription et connexion
 
 - `/inscription` : creation du compte et de son profil sportif, puis redirection vers la connexion.

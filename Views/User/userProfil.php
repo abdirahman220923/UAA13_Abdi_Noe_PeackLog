@@ -1,6 +1,14 @@
+<?php
+/*
+ * Consultation du profil déjà complété : compte, mesures et sports dans un seul récapitulatif.
+ * $account, $profile, $sports et les libellés sont chargés par userController.php.
+ * La modification passe par le bouton vers /profil/modifier, pas par une édition sur cette page.
+ */
+?>
 <section class="profile-page">
     <h1>Mon profil</h1>
     <p>Les informations de ton compte et ton profil sportif sont réunis ici.</p>
+    <?php /* Confirmation temporaire après sauvegarde : ne s'affiche qu'une fois. */ ?>
     <?php if (!empty($_SESSION['profile_saved'])): ?>
         <p class="form-success" role="status">Ton profil a bien été enregistré.</p>
         <?php unset($_SESSION['profile_saved']); ?>
@@ -23,6 +31,7 @@
     </dl>
 
     <h2>Sports pratiqués</h2>
+    <?php /* Une rubrique par sport coché ; les codes en base sont traduits avec les tableaux de libellés. */ ?>
     <?php foreach ($sports as $code => $sport): ?>
         <h3><?= htmlspecialchars($sportLabels[$code], ENT_QUOTES, 'UTF-8') ?></h3>
         <p><?= (int) $sport['weekly_sessions'] ?> séance(s) par semaine</p>

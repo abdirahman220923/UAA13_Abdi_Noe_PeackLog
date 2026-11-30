@@ -1,9 +1,17 @@
+<?php
+/*
+ * Formulaire utilisé pour compléter le profil sportif ou modifier le profil complet.
+ * $showAccountFields ajoute l'identité et le mot de passe dans le parcours de modification.
+ * Les valeurs sont chargées depuis MySQL, ou reprises de POST après une erreur de validation.
+ */
+?>
 <section class="profile-page">
     <h1><?= $showAccountFields ? 'Modifier mon profil' : 'Compléter mon profil sportif' ?></h1>
     <p><?= $showAccountFields ? 'Modifie ici les informations de ton compte et ton profil sportif.' : 'Renseigne tes informations et les sports que tu pratiques. Tu pourras les modifier ensuite dans ton profil.' ?></p>
     <?php require('Views/User/formErrors.php'); ?>
     <form action="<?= $showAccountFields ? '/profil/modifier' : '/profil' ?>" method="post" class="auth-form">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+        <?php /* La première saisie sportive ne redemande pas les informations déjà fournies à l'inscription. */ ?>
         <?php if ($showAccountFields): ?>
             <fieldset>
                 <legend>Informations du compte</legend>
@@ -22,6 +30,7 @@
                     </div>
                 </div>
             </fieldset>
+            <?php /* Aucun champ value pour les mots de passe : ils ne doivent jamais être réaffichés. */ ?>
             <fieldset>
                 <legend>Changer de mot de passe (facultatif)</legend>
                 <p>Laisse ces champs vides pour conserver ton mot de passe.</p>
@@ -67,6 +76,7 @@
             </div>
         </fieldset>
 
+        <?php /* Le suffixe [] de name="sports[]" envoie un tableau de choix au PHP. */ ?>
         <fieldset>
             <legend>Mes sports</legend>
             <p>Sélectionne au moins un sport et sa fréquence habituelle.</p>
@@ -78,6 +88,8 @@
             <?php endforeach; ?>
         </fieldset>
 
+        <?php /* data-sport-fields et data-sport-toggle relient ces blocs au JavaScript d'affichage. */ ?>
+        <?php /* Le formulaire fonctionne aussi sans JavaScript ; le contrôleur filtre les sports reçus. */ ?>
         <fieldset data-sport-fields="cycling">
             <legend>Cyclisme</legend>
             <div class="profile-grid">

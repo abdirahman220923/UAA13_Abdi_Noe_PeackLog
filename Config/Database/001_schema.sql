@@ -1,13 +1,24 @@
--- RoadCoach : nouvelle application, installation initiale uniquement.
+-- PeackLog : nouvelle application, installation initiale uniquement.
 -- Cible : MySQL 8.4 / InnoDB. Encodage UTF-8 complet. Dates/heures en UTC.
 -- Ne pas importer dans la base du brouillon. Le nom distinct évite les collisions.
 -- Aucun DROP, aucune désactivation des contraintes, aucun compte de démonstration.
 -- Le DDL MySQL n'est pas transactionnel : une erreur nécessite une analyse avant reprise.
+--
+-- LECTURE DU SCHEMA POUR L'EQUIPE
+-- id : identifiant unique d'une ligne ; user_id : propriétaire de la donnée.
+-- FOREIGN KEY : vérifie qu'une relation pointe vers une ligne existante.
+-- ON DELETE CASCADE : retire aussi les lignes dépendantes lorsque leur parent est supprimé.
+-- ON DELETE SET NULL : conserve la ligne dépendante, mais retire la référence au parent supprimé.
+-- UNIQUE : interdit les doublons ; CHECK : impose une règle de cohérence ; INDEX : accélère les recherches.
+-- Les suffixes précisent les unités : _m mètres, _s secondes, _w watts et _bpm battements par minute.
+-- Ce fichier décrit aussi des tables prévues pour des fonctions non encore codées.
+-- Les scripts numérotés suivants servent aux évolutions d'une base déjà installée : lire leurs en-têtes.
 CREATE DATABASE PeackLog CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE PeackLog;
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 
+-- Identité et connexion : le mot de passe est un hash, jamais la saisie en clair.
 CREATE TABLE users (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(254) NOT NULL,
@@ -25,6 +36,7 @@ CREATE TABLE users (
     CONSTRAINT ck_users_names CHECK (CHAR_LENGTH(TRIM(first_name)) > 0 AND CHAR_LENGTH(TRIM(last_name)) > 0)
 ) ENGINE=InnoDB;
 
+-- Une seule ligne par compte : informations sportives générales et préférences.
 CREATE TABLE athlete_profiles (
     user_id BIGINT UNSIGNED PRIMARY KEY,
     birth_date DATE NULL,
@@ -43,6 +55,7 @@ CREATE TABLE athlete_profiles (
 ) ENGINE=InnoDB;
 
 -- Sports du profil et groupes musculaires choisis.
+-- Une ligne par sport sélectionné : un même utilisateur peut pratiquer plusieurs disciplines.
 CREATE TABLE athlete_sports (
     user_id BIGINT UNSIGNED NOT NULL,
     sport_code VARCHAR(20) NOT NULL,
@@ -55,6 +68,7 @@ CREATE TABLE athlete_sports (
     CONSTRAINT ck_athlete_sports_practice CHECK (practice_type IS NULL OR (sport_code = 'cycling' AND practice_type IN ('road', 'mountain', 'gravel', 'indoor', 'other')))
 ) ENGINE=InnoDB;
 
+-- Une ligne par groupe musculaire sélectionné, sans liste de codes collée dans une seule colonne.
 CREATE TABLE athlete_muscle_groups (
     user_id BIGINT UNSIGNED NOT NULL,
     muscle_group VARCHAR(20) NOT NULL,
@@ -64,6 +78,7 @@ CREATE TABLE athlete_muscle_groups (
 ) ENGINE=InnoDB;
 
 -- Historique des mesures : les nouvelles valeurs ne remplacent pas les anciennes.
+-- UNIQUE(user_id, measured_on) permet une mesure par jour et par utilisateur.
 CREATE TABLE athlete_measurements (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -82,6 +97,7 @@ CREATE TABLE athlete_measurements (
     CONSTRAINT ck_measurements_value CHECK (weight_kg IS NOT NULL OR ftp_w IS NOT NULL OR max_heart_rate_bpm IS NOT NULL OR resting_heart_rate_bpm IS NOT NULL)
 ) ENGINE=InnoDB;
 
+-- Jours disponibles pour une future planification ; différent du nombre habituel de séances par sport.
 CREATE TABLE weekly_availabilities (
     user_id BIGINT UNSIGNED NOT NULL,
     weekday TINYINT UNSIGNED NOT NULL COMMENT 'ISO : lundi=1, dimanche=7',
@@ -92,6 +108,7 @@ CREATE TABLE weekly_availabilities (
     CONSTRAINT ck_availabilities_duration CHECK (available_minutes BETWEEN 1 AND 1440)
 ) ENGINE=InnoDB;
 
+-- Suivi quotidien du sommeil, de la fatigue, du stress et des sensations.
 CREATE TABLE wellness_entries (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -110,6 +127,7 @@ CREATE TABLE wellness_entries (
     CONSTRAINT ck_wellness_scores CHECK ((sleep_quality IS NULL OR sleep_quality BETWEEN 1 AND 10) AND (fatigue IS NULL OR fatigue BETWEEN 1 AND 10) AND (muscle_soreness IS NULL OR muscle_soreness BETWEEN 1 AND 10) AND (stress IS NULL OR stress BETWEEN 1 AND 10))
 ) ENGINE=InnoDB;
 
+-- Future liaison à Strava : ces identifiants d'accès ne servent pas à la connexion PeackLog.
 CREATE TABLE external_connections (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -128,6 +146,7 @@ CREATE TABLE external_connections (
     CONSTRAINT ck_connections_provider CHECK (provider IN ('strava'))
 ) ENGINE=InnoDB;
 
+-- Données communes d'une activité réellement effectuée ; la source peut être manuelle ou Strava.
 CREATE TABLE activities (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -176,6 +195,7 @@ CREATE TABLE activities (
 ) ENGINE=InnoDB;
 
 -- Flux GPS et capteurs facultatifs ; un point peut exister sans coordonnees GPS.
+-- Une activité peut contenir de nombreux points horodatés pour un futur suivi GPS ou capteurs.
 CREATE TABLE activity_samples (
     activity_id BIGINT UNSIGNED NOT NULL,
     elapsed_s INT UNSIGNED NOT NULL,
@@ -193,6 +213,7 @@ CREATE TABLE activity_samples (
     CONSTRAINT ck_samples_hr CHECK (heart_rate_bpm IS NULL OR heart_rate_bpm BETWEEN 1 AND 300)
 ) ENGINE=InnoDB;
 
+-- La photo reste un fichier : la base mémorise son chemin, sa légende et son ordre d'affichage.
 CREATE TABLE activity_photos (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     activity_id BIGINT UNSIGNED NOT NULL,
@@ -204,6 +225,7 @@ CREATE TABLE activity_photos (
     CONSTRAINT fk_photos_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Matériel personnel et kilométrage de départ ; le total est calculé par la vue equipment_totals.
 CREATE TABLE equipment (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -225,6 +247,7 @@ CREATE TABLE equipment (
 ) ENGINE=InnoDB;
 
 -- Les cles composites interdisent de lier le materiel d'un autre utilisateur.
+-- Table de liaison : une activité peut utiliser plusieurs équipements et inversement.
 CREATE TABLE activity_equipment (
     activity_id BIGINT UNSIGNED NOT NULL,
     equipment_id BIGINT UNSIGNED NOT NULL,
@@ -234,6 +257,7 @@ CREATE TABLE activity_equipment (
     CONSTRAINT fk_activity_equipment_equipment FOREIGN KEY (equipment_id, user_id) REFERENCES equipment(id, user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Historique des entretiens avec le kilométrage constaté à cette date.
 CREATE TABLE equipment_maintenance (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     equipment_id BIGINT UNSIGNED NOT NULL,
@@ -247,6 +271,7 @@ CREATE TABLE equipment_maintenance (
     CONSTRAINT ck_maintenance_values CHECK (odometer_m >= 0 AND (cost_eur IS NULL OR cost_eur >= 0))
 ) ENGINE=InnoDB;
 
+-- Objectif chiffré sur une période ; sa progression se calcule à partir des activités compatibles.
 CREATE TABLE goals (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -267,6 +292,7 @@ CREATE TABLE goals (
     CONSTRAINT ck_goals_dates CHECK (ends_on >= starts_on)
 ) ENGINE=InnoDB;
 
+-- Plan d'ensemble pour une future planification ; les séances sont dans scheduled_workouts.
 CREATE TABLE training_plans (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -292,6 +318,7 @@ CREATE TABLE training_plans (
 ) ENGINE=InnoDB;
 
 -- Seances du calendrier ; plan_id NULL autorise une seance independante.
+-- Calendrier du prévu : à distinguer des activités réellement effectuées.
 CREATE TABLE scheduled_workouts (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -319,6 +346,7 @@ CREATE TABLE scheduled_workouts (
 ) ENGINE=InnoDB;
 
 -- Une repetition simple porte sur ce bloc effort/recuperation (pas de JSON opaque).
+-- Étapes ordonnées d'une séance structurée : échauffement, effort, récupération et retour au calme.
 CREATE TABLE workout_steps (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     workout_id BIGINT UNSIGNED NOT NULL,
@@ -342,6 +370,7 @@ CREATE TABLE workout_steps (
 ) ENGINE=InnoDB;
 
 -- Le statut realise est deduit de cette relation : pas de double source de verite.
+-- Rapproche une séance prévue et une activité réelle appartenant au même compte.
 CREATE TABLE workout_completions (
     workout_id BIGINT UNSIGNED PRIMARY KEY,
     activity_id BIGINT UNSIGNED NOT NULL,
@@ -352,6 +381,7 @@ CREATE TABLE workout_completions (
     CONSTRAINT fk_completions_activity FOREIGN KEY (activity_id, user_id) REFERENCES activities(id, user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- read_at NULL signifie non lue ; deduplication_key empêche de créer deux fois le même rappel.
 CREATE TABLE notifications (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -367,6 +397,7 @@ CREATE TABLE notifications (
     CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Future fonction communautaire : une relation orientée du suiveur vers le compte suivi.
 CREATE TABLE user_follows (
     follower_id BIGINT UNSIGNED NOT NULL,
     followed_id BIGINT UNSIGNED NOT NULL,
@@ -380,6 +411,7 @@ CREATE TABLE user_follows (
     CONSTRAINT ck_follows_status CHECK (status IN ('pending', 'accepted'))
 ) ENGINE=InnoDB;
 
+-- Une seule réaction par activité et par utilisateur grâce à la clé primaire composée.
 CREATE TABLE activity_likes (
     activity_id BIGINT UNSIGNED NOT NULL,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -390,6 +422,7 @@ CREATE TABLE activity_likes (
     CONSTRAINT fk_likes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Futurs commentaires rattachés à une activité et à leur auteur.
 CREATE TABLE activity_comments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     activity_id BIGINT UNSIGNED NOT NULL,
@@ -403,6 +436,7 @@ CREATE TABLE activity_comments (
     CONSTRAINT ck_comments_body CHECK (CHAR_LENGTH(TRIM(body)) BETWEEN 1 AND 5000)
 ) ENGINE=InnoDB;
 
+-- Catalogue des récompenses : décrit une condition, sans les attribuer automatiquement.
 CREATE TABLE badges (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(50) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -416,6 +450,7 @@ CREATE TABLE badges (
     CONSTRAINT ck_badges_threshold CHECK (threshold_value > 0)
 ) ENGINE=InnoDB;
 
+-- Récompenses effectivement attribuées ; un compte ne reçoit chaque badge qu'une fois.
 CREATE TABLE user_badges (
     user_id BIGINT UNSIGNED NOT NULL,
     badge_id BIGINT UNSIGNED NOT NULL,
@@ -426,6 +461,7 @@ CREATE TABLE user_badges (
 ) ENGINE=InnoDB;
 
 -- Les statistiques, progressions et kilometrages sont calcules, pas dupliques.
+-- Une vue ne duplique pas les données : cette requête est calculée lorsqu'on la consulte.
 CREATE VIEW equipment_totals AS
 SELECT e.id AS equipment_id, e.user_id,
        e.initial_distance_m + COALESCE(SUM(a.distance_m), 0) AS total_distance_m
@@ -434,6 +470,7 @@ LEFT JOIN activity_equipment ae ON ae.equipment_id = e.id AND ae.user_id = e.use
 LEFT JOIN activities a ON a.id = ae.activity_id AND a.user_id = ae.user_id
 GROUP BY e.id, e.user_id, e.initial_distance_m;
 
+-- Affiche "completed" si une activité est liée, sinon reprend le statut de la séance.
 CREATE VIEW workout_calendar AS
 SELECT w.id, w.user_id, w.plan_id, w.title, w.scheduled_on, w.start_time,
        w.sport, w.workout_type, w.planned_duration_s, w.planned_distance_m,
