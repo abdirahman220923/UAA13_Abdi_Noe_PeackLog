@@ -16,7 +16,6 @@ CREATE TABLE users (
     last_name VARCHAR(100) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'athlete',
     status VARCHAR(20) NOT NULL DEFAULT 'active',
-    email_verified_at DATETIME NULL,
     last_login_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -43,6 +42,27 @@ CREATE TABLE athlete_profiles (
     CONSTRAINT ck_profiles_visibility CHECK (default_visibility IN ('private', 'followers', 'public'))
 ) ENGINE=InnoDB;
 
+-- Sports du profil et groupes musculaires choisis.
+CREATE TABLE athlete_sports (
+    user_id BIGINT UNSIGNED NOT NULL,
+    sport_code VARCHAR(20) NOT NULL,
+    weekly_sessions TINYINT UNSIGNED NOT NULL,
+    practice_type VARCHAR(20) NULL,
+    PRIMARY KEY (user_id, sport_code),
+    CONSTRAINT fk_athlete_sports_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT ck_athlete_sports_code CHECK (sport_code IN ('cycling', 'strength')),
+    CONSTRAINT ck_athlete_sports_frequency CHECK (weekly_sessions BETWEEN 1 AND 21),
+    CONSTRAINT ck_athlete_sports_practice CHECK (practice_type IS NULL OR (sport_code = 'cycling' AND practice_type IN ('road', 'mountain', 'gravel', 'indoor', 'other')))
+) ENGINE=InnoDB;
+
+CREATE TABLE athlete_muscle_groups (
+    user_id BIGINT UNSIGNED NOT NULL,
+    muscle_group VARCHAR(20) NOT NULL,
+    PRIMARY KEY (user_id, muscle_group),
+    CONSTRAINT fk_athlete_muscles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT ck_athlete_muscles_group CHECK (muscle_group IN ('chest', 'back', 'shoulders', 'arms', 'legs', 'core'))
+) ENGINE=InnoDB;
+
 -- Historique des mesures : les nouvelles valeurs ne remplacent pas les anciennes.
 CREATE TABLE athlete_measurements (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -60,22 +80,6 @@ CREATE TABLE athlete_measurements (
     CONSTRAINT ck_measurements_hr CHECK ((max_heart_rate_bpm IS NULL OR max_heart_rate_bpm BETWEEN 1 AND 300) AND (resting_heart_rate_bpm IS NULL OR resting_heart_rate_bpm BETWEEN 1 AND 300)),
     CONSTRAINT ck_measurements_hr_order CHECK (resting_heart_rate_bpm IS NULL OR max_heart_rate_bpm IS NULL OR resting_heart_rate_bpm < max_heart_rate_bpm),
     CONSTRAINT ck_measurements_value CHECK (weight_kg IS NOT NULL OR ftp_w IS NOT NULL OR max_heart_rate_bpm IS NOT NULL OR resting_heart_rate_bpm IS NOT NULL)
-) ENGINE=InnoDB;
-
-CREATE TABLE auth_tokens (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id BIGINT UNSIGNED NOT NULL,
-    purpose VARCHAR(30) NOT NULL,
-    token_hash BINARY(32) NOT NULL COMMENT 'SHA-256 binaire du jeton aleatoire ; jamais le jeton brut',
-    expires_at DATETIME NOT NULL,
-    used_at DATETIME NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_auth_tokens_hash UNIQUE (token_hash),
-    INDEX idx_auth_tokens_user_purpose (user_id, purpose),
-    INDEX idx_auth_tokens_expiry (expires_at),
-    CONSTRAINT fk_auth_tokens_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT ck_auth_tokens_purpose CHECK (purpose IN ('email_verification', 'password_reset')),
-    CONSTRAINT ck_auth_tokens_expiry CHECK (expires_at > created_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE weekly_availabilities (
