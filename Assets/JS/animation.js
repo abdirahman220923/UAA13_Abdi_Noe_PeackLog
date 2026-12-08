@@ -1,25 +1,74 @@
 'use strict';
 
-// Point d'entree des interactions communes. Aucun traitement metier ici.
+// Affiche les champs de niveau et de fréquence du sport coché.
+function afficherChampsSport(caseSport) {
+    const idSport = caseSport.getAttribute('data-sport-toggle');
+    const champsSport = document.querySelector('[data-sport-fields="' + idSport + '"]');
 
-// Associe les cases des sports du catalogue à leurs champs de niveau et fréquence.
-document.querySelectorAll('[data-sport-toggle]').forEach((checkbox) => {
-    const fields = document.querySelector(`[data-sport-fields="${checkbox.dataset.sportToggle}"]`);
-    if (!fields) return;
-    const update = () => { fields.hidden = !checkbox.checked; fields.disabled = !checkbox.checked; };
-    checkbox.addEventListener('change', update);
-    update();
-});
+    if (!champsSport) {
+        return;
+    }
 
-// Aperçu uniquement : la valeur est recalculée par PHP avant l'écriture du détail cycliste.
-const speed = document.getElementById('average_speed');
-if (speed) {
-    const inputs = ['distance_km', 'duration_hours', 'duration_minutes'].map((id) => document.getElementById(id));
-    const update = () => {
-        if (inputs.some((input) => input.value === '' || !input.checkValidity())) { speed.textContent = '— km/h'; return; }
-        const hours = Number(inputs[1].value) + Number(inputs[2].value) / 60;
-        speed.textContent = hours > 0 ? (Number(inputs[0].value) / hours).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km/h' : '— km/h';
-    };
-    inputs.forEach((input) => input.addEventListener('input', update));
-    update();
+    if (caseSport.checked) {
+        champsSport.hidden = false;
+        champsSport.disabled = false;
+    } else {
+        champsSport.hidden = true;
+        champsSport.disabled = true;
+    }
+}
+
+const casesSports = document.querySelectorAll('[data-sport-toggle]');
+
+for (let i = 0; i < casesSports.length; i++) {
+    afficherChampsSport(casesSports[i]);
+
+    casesSports[i].addEventListener('change', function () {
+        afficherChampsSport(this);
+    });
+}
+
+// La vitesse affichée dans le formulaire est un aperçu. PHP la recalcule à l'enregistrement.
+function afficherVitesseMoyenne() {
+    const distance = document.getElementById('distance_km');
+    const heures = document.getElementById('duration_hours');
+    const minutes = document.getElementById('duration_minutes');
+    const affichageVitesse = document.getElementById('average_speed');
+
+    if (!distance || !heures || !minutes || !affichageVitesse) {
+        return;
+    }
+
+    if (distance.value === '' || heures.value === '' || minutes.value === '') {
+        affichageVitesse.textContent = '— km/h';
+        return;
+    }
+
+    if (!distance.checkValidity() || !heures.checkValidity() || !minutes.checkValidity()) {
+        affichageVitesse.textContent = '— km/h';
+        return;
+    }
+
+    const dureeEnHeures = Number(heures.value) + Number(minutes.value) / 60;
+
+    if (dureeEnHeures > 0) {
+        const vitesse = Number(distance.value) / dureeEnHeures;
+        const vitesseAffichee = vitesse.toLocaleString('fr-BE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        affichageVitesse.textContent = vitesseAffichee + ' km/h';
+    } else {
+        affichageVitesse.textContent = '— km/h';
+    }
+}
+
+const affichageVitesse = document.getElementById('average_speed');
+
+if (affichageVitesse) {
+    document.getElementById('distance_km').addEventListener('input', afficherVitesseMoyenne);
+    document.getElementById('duration_hours').addEventListener('input', afficherVitesseMoyenne);
+    document.getElementById('duration_minutes').addEventListener('input', afficherVitesseMoyenne);
+
+    afficherVitesseMoyenne();
 }

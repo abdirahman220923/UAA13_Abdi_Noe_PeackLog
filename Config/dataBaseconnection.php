@@ -1,6 +1,6 @@
 <?php
 // Configurer les identifiants dans l'environnement du serveur PHP.
-$host = getenv('DB_HOST') ?: '192.168.68.57';
+$host = getenv('DB_HOST') ?: '192.168.68.59';
 $port = getenv('DB_PORT') ?: '3306';
 $database = getenv('DB_NAME') ?: 'PeackLog';
 $user = getenv('DB_USER') ?: 'Noe';

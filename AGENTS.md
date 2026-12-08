@@ -29,3 +29,12 @@ RoadCoach doit reprendre explicitement l'organisation générale de cette réfé
 Cette référence concerne surtout la structure de fichiers et la lisibilité du MVC. Le nouveau projet doit conserver cette organisation reconnaissable tout en améliorant la qualité du code, la sécurité, le routage, les responsabilités de chaque couche et les conventions de nommage.
 
 Ne pas commencer une réorganisation importante ou choisir une autre architecture sans en discuter avec l'utilisateur.
+
+## Style de code PeackLog
+
+Pour tout ajout ou changement en PHP et en HTML, reprendre le style de la dernière simplification de PeackLog, au niveau du projet `Project` indiqué plus haut.
+
+- PHP : utiliser des `if / elseif / else` classiques, une instruction par ligne et des noms de variables explicites. Garder les inclusions dans `index.php`, les traitements dans les contrôleurs, les requêtes PDO dans les modèles et l'assemblage des vues dans `Views/base.php`.
+- HTML : écrire les champs fixes directement avec leurs labels. Réserver les boucles aux listes dont le contenu varie, comme les sports et les activités. Garder une indentation lisible et des blocs bien séparés.
+- Conserver les protections de base et les transactions utiles, avec une écriture simple à comprendre et à expliquer à deux.
+- Les commentaires, le CSS et le JavaScript peuvent suivre le style le plus adapté à chaque besoin. Commenter les blocs importants avec des mots simples quand cela aide à reprendre le projet.

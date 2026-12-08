@@ -25,6 +25,8 @@ L'objectif de PeackLog est de permettre à un sportif de retrouver ses entraîne
 
 Les priorités sont une organisation du code compréhensible, une séparation claire des responsabilités et un développement progressif des fonctionnalités.
 
+Le code suit une écriture simple : des conditions `if / else`, une instruction par ligne et des noms de variables explicites. Les champs des formulaires sont écrits directement en HTML. Les boucles servent aux listes qui viennent de la base, comme les sports et les activités. Les commentaires expliquent le rôle des blocs. Les requêtes préparées, le hachage des mots de passe et les transactions restent en place.
+
 ## Fonctionnalités et avancement
 
 | Domaine | Objectif | État de la proposition de code initiale |
