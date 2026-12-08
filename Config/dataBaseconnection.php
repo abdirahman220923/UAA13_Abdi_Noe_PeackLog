@@ -1,10 +1,10 @@
 <?php
 // Configurer les identifiants dans l'environnement du serveur PHP.
-$host = getenv('DB_HOST') ?: '127.0.0.1';
+$host = getenv('DB_HOST') ?: '192.168.68.57';
 $port = getenv('DB_PORT') ?: '3306';
 $database = getenv('DB_NAME') ?: 'PeackLog';
-$user = getenv('DB_USER') ?: '';
-$password = getenv('DB_PASSWORD') ?: '';
+$user = getenv('DB_USER') ?: 'Noe';
+$password = getenv('DB_PASSWORD') ?: 'root';
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$database;port=$port;charset=utf8mb4", $user, $password, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

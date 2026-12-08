@@ -31,9 +31,9 @@ Les priorités sont une organisation du code compréhensible, une séparation cl
 | --- | --- | --- |
 | Accueil | Présenter l'application et son univers sportif | Page initiale présente |
 | Architecture | Séparer configuration, contrôleurs, modèles et vues | Structure MVC présente |
-| Base de données | Préparer le stockage des données sportives | Scripts SQL présents ; intégration à vérifier |
-| Comptes | Inscription, connexion et gestion du profil | Vues préliminaires ; authentification à développer |
-| Vélo | Enregistrer et consulter les trajets et performances | Prévu |
+| Base de données | Stockage conforme au nouveau MPD français | Requêtes adaptées ; validation MySQL locale à effectuer |
+| Comptes | Inscription, connexion et gestion du profil | Codé localement pour UTILISATEUR et PRATIQUER |
+| Vélo | Enregistrer et consulter les trajets et performances | Ajout, historique et vitesse moyenne codés localement |
 | Fitness | Suivre les séances et l'historique d'entraînement | Prévu |
 | Statistiques | Visualiser l'évolution des performances | Prévu |
 | Affichage mobile | Adapter l'interface aux différentes tailles d'écran | Premiers styles présents ; validation à poursuivre |
@@ -53,7 +53,7 @@ La proposition initiale du dossier local a été publiée dans la [pull request 
 | JavaScript | Interactions côté navigateur |
 | Git et GitHub | Historique, branches et revue du travail |
 
-Le schéma SQL fourni cible **MySQL 8.4**, avec InnoDB et l'encodage `utf8mb4`. La version minimale de PHP reste à formaliser et à valider pour le projet.
+Le schéma SQL fourni cible **MySQL 8.4**, avec InnoDB et l'encodage `utf8mb4`. Utiliser PHP 8.1 ou supérieur avec PDO MySQL.
 
 ## Organisation du projet
 
@@ -68,11 +68,16 @@ PeackLog/
 │       ├── 001_schema.sql
 │       └── 002_reference_data.sql
 ├── Controllers/
-│   └── pageController.php
+│   ├── pageController.php
+│   ├── userController.php
+│   └── activityController.php
 ├── Models/
-│   └── pageModel.php
+│   ├── pageModel.php
+│   ├── userModel.php
+│   └── activityModel.php
 ├── Views/
 │   ├── Admin/
+│   ├── Activities/
 │   ├── Components/
 │   ├── Errors/
 │   ├── Pages/
@@ -93,7 +98,9 @@ PeackLog/
 - **images/** accueille les ressources visuelles du projet.
 - **index.php** constitue le point d'entrée de l'application.
 
-Dans la base actuelle, `index.php` démarre la session, charge la connexion puis le contrôleur. Le contrôleur choisit une vue, et `Views/base.php` assemble le contenu avec les composants partagés. Les dossiers vides peuvent contenir un fichier `.gitkeep` pour être conservés dans Git.
+`index.php` démarre la session et charge la connexion, puis les contrôleurs utilisateur, activités et pages générales dans cet ordre. Chaque contrôleur reconnaît son URL, appelle son modèle et choisit une vue. `Views/base.php` assemble la vue avec les composants partagés. Les dossiers vides peuvent contenir un fichier `.gitkeep` pour être conservés dans Git.
+
+Les adaptations au nouveau MPD sont locales : aucun changement de branche, commit, fusion ou envoi vers GitHub n'a été effectué pour cette évolution.
 
 ## Installation et lancement
 
@@ -148,10 +155,22 @@ Avec Visual Studio Code et l'extension PHP Server, il est également possible d'
 
 Les scripts sont à exécuter dans cet ordre :
 
-1. `Config/Database/001_schema.sql` : création de la base, des tables, contraintes et vues.
-2. `Config/Database/002_reference_data.sql` : ajout des données de référence pour les badges.
+1. `Config/Database/001_schema.sql` : création de la base, des tables et contraintes du nouveau MPD.
+2. `Config/Database/002_reference_data.sql` : sports, indicateurs, autorisations, groupes musculaires et exercices de référence.
 
-Le schéma prépare notamment les comptes et profils, les activités, les mesures sportives, le matériel et sa maintenance, les objectifs, les plans d'entraînement, le calendrier, les interactions sociales et les badges.
+Le schéma utilise notamment `UTILISATEUR`, `SPORT`, `PRATIQUER`, `ACTIVITE`, `SORTIE_CYCLISME`, `SEANCE_MUSCULATION`, les exercices et séries, le matériel, les rappels et objectifs. Le code respecte ces noms, y compris les majuscules pour les serveurs sensibles à la casse. Les fichiers SQL modifiés localement ont été conservés sans changement.
+
+Correspondances importantes pour les deux développeurs :
+
+- Identité, mot de passe haché, naissance, poids et taille : `UTILISATEUR`.
+- Niveau et fréquence propres à chaque sport : `PRATIQUER`. La fréquence vide devient NULL.
+- Le nouveau MPD ne prévoit plus de niveau global, FTP de profil, fréquence au repos ni groupes musculaires du profil. Le formulaire ne tente pas de les enregistrer dans d'anciennes tables.
+- Une sortie crée `ACTIVITE` puis `SORTIE_CYCLISME` dans une transaction. Sa durée est en minutes et sa distance en kilomètres, sans conversion vers les anciennes secondes/mètres.
+- Le ressenti est sur 5, le RPE sur 10. Les bornes des champs suivent leurs types SQL.
+- La vitesse moyenne est calculée en km/h, stockée avec le détail cycliste et recalculée pour l'affichage. Les dates SQL restent UTC ; l'interface utilise Europe/Brussels.
+- La sélection des groupes musculaires est prévue par séance de musculation via `TRAVAILLER`, pas dans le profil.
+
+Parcours actuels : `/inscription`, `/connexion` (alias `/connection`), `/deconnexion` en POST, `/profil`, `/profil/modifier`, `/activites` et `/activites/ajouter`. Le profil sportif est complété après la première connexion. Son récapitulatif propose le seul bouton « Modifier mon profil », qui combine ensuite identité et données sportives. Les listes sont filtrées par le compte en session.
 
 La présence d'une table ne signifie pas que la fonctionnalité correspondante est déjà développée dans l'interface.
 
@@ -162,9 +181,9 @@ Le script initial contient un `CREATE DATABASE PeackLog` et vise une installatio
 - Conserver les mots de passe et identifiants dans l'environnement local du serveur.
 - Vérifier les fichiers ajoutés avant chaque commit, y compris ceux qui seraient déjà suivis par Git.
 - Exclure les configurations privées, les clés et les journaux du dépôt.
-- Utiliser des requêtes préparées PDO pour les futurs accès aux données.
+- Les modèles utilisent des requêtes préparées PDO pour les valeurs reçues.
 - Échapper les données affichées dans les vues avec `htmlspecialchars`.
-- Prévoir la validation des entrées, le hachage des mots de passe et la protection des formulaires lors du développement de l'authentification.
+- Les entrées sont validées, les mots de passe hachés et les formulaires protégés par un jeton de session. Le minimum de mot de passe reste 4 caractères pour la bêta privée demandée. Aucune vérification par e-mail n'est ajoutée.
 
 Ces points constituent des règles de développement ; ils ne représentent pas un audit de sécurité complet de l'application.
 
@@ -200,7 +219,9 @@ Avant de proposer une modification :
 - tester la connexion à une base de développement lorsque le changement la concerne ;
 - contrôler le contenu du commit et l'absence d'identifiants sensibles.
 
-Lors de la préparation initiale, les **11 fichiers PHP** ont passé le contrôle de syntaxe. Le fonctionnement complet de l'application et l'import MySQL restent à vérifier dans l'environnement de développement. Aucun dispositif de tests automatisés n'est fourni dans cette première proposition.
+L'adaptation locale a été contrôlée avec `php -l` et avec des essais isolés : comptes, profil multisport, modification atomique, mot de passe, activités et détails liés, vitesse, limites des champs, protection des formulaires et séparation des utilisateurs. Ces essais utilisent une base SQLite temporaire dérivée du schéma et des références ; ils ne constituent pas une validation complète des types ENUM et du DDL MySQL. La base temporaire est supprimée après les essais.
+
+La connexion MySQL réelle a été tentée mais refusée avec un utilisateur vide. Renseigner `DB_USER` et `DB_PASSWORD` dans l'environnement local qui lance PHP, puis vérifier sur la nouvelle base MySQL. Aucun import, effacement ou changement des données MySQL existantes n'a été effectué pendant cette adaptation.
 
 ## Auteurs et cadre scolaire
 

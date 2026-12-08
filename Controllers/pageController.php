@@ -1,4 +1,6 @@
 <?php
+    // Un contrôleur précédent a déjà affiché sa vue : ne pas la remplacer par une 404.
+    if (isset($template)) return;
     $uri = parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);
     require_once("Models/pageModel.php");
 
